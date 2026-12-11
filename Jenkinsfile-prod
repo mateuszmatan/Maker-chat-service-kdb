@@ -26,16 +26,12 @@ openshift.withCluster() {
         stage('Tag in Nexus') {
                 echo "Deploy version $deployVersion"
 
-                // Copy to PROD Nexus
                 helper.copyImage("$qcDockerRepoPush:$deployVersion","$prodDockerRepoPush:$deployVersion")
 
 
-                 //Read image info
                  def inspectJson = helper.inspectImage("$prodDockerRepoPush:$deployVersion")
 
-                 //Read war file version to look for matching webdata branch
                  appVersion = deployVersion
-                 //Deploy the image tagged 'qc' if the label is missing
                  buildTag = deployVersion
 
                  echo "Nexus appVersion: ${appVersion}, tag: ${buildTag}"

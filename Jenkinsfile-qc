@@ -6,7 +6,6 @@ properties([
 
 def helper
 
-// Input parameters
 deployApplication="maker-chat-service-kdb"
 deployEnvironment="qc"
 boolean shouldUpdateDeployFile = true
@@ -14,7 +13,6 @@ boolean shouldUpdateDeployFile = true
 node('jenkins-agent-skopeo'){
     openshift.withCluster() {
                 stage('Git checkout') {
-                    //Git checkout
                     checkout scm
                 }
 
@@ -31,7 +29,6 @@ node('jenkins-agent-skopeo'){
                 projectDeployment = qcProjectDeployment
                 routeHostname = qcRouteHostname
 
-                //copy image to have a current env tag
                 helper.copyImage("$qcDockerRepoPull:$deployVersion","$qcDockerRepoPull:${deployEnvironment}")
 
                 stage('Deploy') {

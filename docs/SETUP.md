@@ -182,6 +182,8 @@ Deployments are carried out by the Jenkins pipelines in the root of the reposito
 
 Step 1 fails when a test fails or when test coverage is below the required 60%.
 
+Steps 2 to 5 copy images between registries with Skopeo. The Jenkins agent must provide the registry logins in the file `/etc/secrets/nexus-push-secret/.dockerconfigjson`, with one login for every registry host and port that a pipeline copies an image to or from.
+
 The deployment pipelines process the template `deploy.yaml`, which creates:
 
 | Resource | Detail |

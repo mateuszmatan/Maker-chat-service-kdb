@@ -10,10 +10,8 @@ openshift.withCluster() {
     node('jenkins-agent-mvn-node-skopeo') {
 
         stage('Git checkout') {
-            //Git checkout
             checkout scm            
         }
-        //Load shared params and helper methods
         helper = load('helper.groovy')
         load('params.groovy')
         def image="$qcDockerRepoPush:latest"
@@ -29,7 +27,6 @@ openshift.withCluster() {
 
         stage('Docker build') {
             openshift.withProject() {
-                // Run build
                 (internalDockerUrl, buildTag)=helper.buildImage(appName, deployVersion)
             }
         }

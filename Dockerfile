@@ -6,7 +6,6 @@ RUN groupadd --gid 1000 makrchatusergroup && useradd --uid 1000 --gid 1000 -m ma
 
 COPY maker-chat-service-kdb.jar /app/app.jar
 
-# Ensure /app exists and is writable for both local runs and OpenShift random UIDs
 RUN mkdir -p /app && \
     chmod -R g+rwX /app
 
