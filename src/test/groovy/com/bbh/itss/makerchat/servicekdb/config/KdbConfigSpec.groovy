@@ -62,6 +62,24 @@ class KdbConfigSpec extends Specification {
         server?.close()
     }
 
+    def "a login rejected by KDB fails the borrow with the 'access' error"() {
+        given:
+        def server = new FakeKdbServer({ 0L }, { String login -> false })
+        properties.port = server.port
+        def pool = new KdbConfig(properties).kdbPool()
+
+        when:
+        pool.borrowObject()
+
+        then:
+        def e = thrown(c.KException)
+        e.message == 'access'
+
+        cleanup:
+        pool?.close()
+        server?.close()
+    }
+
     def "an unreachable KDB fails the borrow instead of hanging"() {
         given:
         def closedPort = new ServerSocket(0).withCloseable { it.localPort }

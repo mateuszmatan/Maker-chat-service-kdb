@@ -48,9 +48,9 @@ class KdbContractRegressionSpec extends Specification {
         where:
         description                  | column                                   || text
         'symbol'                     | ['EURUSD'] as String[]                   || 'EURUSD'
-        'padded symbol'              | [' BARROW HANLEY '] as String[]          || 'BARROW HANLEY'
+        'padded symbol'              | [' ACME FUND '] as String[]              || 'ACME FUND'
         'string (char list)'         | ['New York'.toCharArray()] as Object[]   || 'New York'
-        'long'                       | [3062254L] as long[]                     || '3062254'
+        'long'                       | [1234567L] as long[]                     || '1234567'
         'int'                        | [7] as int[]                             || '7'
         'boolean'                    | [true] as boolean[]                      || 'true'
         'float'                      | [1234.5d] as double[]                    || '1234.5'
@@ -70,7 +70,7 @@ class KdbContractRegressionSpec extends Specification {
 
     def "rows keep the column order of the table"() {
         given:
-        def flip = new c.Flip(['date', 'sym', 'volumeUSD'] as String[],
+        def flip = new c.Flip(['date', 'sym', 'volume'] as String[],
                 [[LocalDate.of(2026, 1, 30), LocalDate.of(2026, 1, 31)] as LocalDate[],
                  ['EURUSD', 'USDJPY'] as String[],
                  [10.25d, 20d] as double[]] as Object[])
@@ -79,9 +79,9 @@ class KdbContractRegressionSpec extends Specification {
         def rows = service.mapFlipToListOfMaps(flip)
 
         then:
-        rows*.keySet()*.toList() == [['date', 'sym', 'volumeUSD']] * 2
-        rows == [[date: '2026-01-30', sym: 'EURUSD', volumeUSD: '10.25'],
-                 [date: '2026-01-31', sym: 'USDJPY', volumeUSD: '20']]
+        rows*.keySet()*.toList() == [['date', 'sym', 'volume']] * 2
+        rows == [[date: '2026-01-30', sym: 'EURUSD', volume: '10.25'],
+                 [date: '2026-01-31', sym: 'USDJPY', volume: '20']]
     }
 
     def "the response JSON keeps the fields the GUI backend reads"() {

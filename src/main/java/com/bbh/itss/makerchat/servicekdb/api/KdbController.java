@@ -39,7 +39,7 @@ public class KdbController {
             + "Errors come back as the same JSON with 'error' set, so callers can show the SQL and the KDB message.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "SQL to execute", required = true,
             content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
-                    examples = @ExampleObject("SELECT date, SUM(volumeUSD) FROM volReportKDB WHERE date = DATE '2026-01-30' GROUP BY date")))
+                    examples = @ExampleObject("SELECT date, SUM(volume) FROM trades WHERE date = DATE '2026-01-30' GROUP BY date")))
     @ApiResponse(responseCode = "200", description = "Query executed")
     @ApiResponse(responseCode = "500", description = "KDB rejected the query or is unreachable")
     public ResponseEntity<KdbResponse> query(

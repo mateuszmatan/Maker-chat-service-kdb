@@ -23,23 +23,23 @@ class KdbServiceSpec extends Specification {
 
     def "returns the KDB table as rows and gives the connection back to the pool"() {
         given:
-        def sql = 'select sym, volumeUSD from volReportKDB'
+        def sql = 'select sym, volume from trades'
 
         when:
         def response = service.query(sql)
 
         then:
         1 * pool.borrowObject() >> conn
-        1 * conn.k('.s.e["select sym, volumeUSD from volReportKDB"]') >>
-                table(sym: ['EURUSD', 'USDJPY'] as String[], volumeUSD: [1.5d, 2000000d] as double[])
+        1 * conn.k('.s.e["select sym, volume from trades"]') >>
+                table(sym: ['EURUSD', 'USDJPY'] as String[], volume: [1.5d, 2000000d] as double[])
         1 * pool.returnObject(conn)
         0 * pool.invalidateObject(_)
 
-        response.dataTable == [[sym: 'EURUSD', volumeUSD: '1.5'], [sym: 'USDJPY', volumeUSD: '2000000']]
-        response.columns == ['sym', 'volumeUSD']
+        response.dataTable == [[sym: 'EURUSD', volume: '1.5'], [sym: 'USDJPY', volume: '2000000']]
+        response.columns == ['sym', 'volume']
         response.rowCount == 2
         response.executedSql == sql
-        response.executedKdbSql == '.s.e["select sym, volumeUSD from volReportKDB"]'
+        response.executedKdbSql == '.s.e["select sym, volume from trades"]'
         response.error == null
     }
 
@@ -63,7 +63,7 @@ class KdbServiceSpec extends Specification {
 
     def "a q error keeps the healthy connection in the pool"() {
         when:
-        service.query('select nope from volReportKDB')
+        service.query('select nope from trades')
 
         then:
         1 * pool.borrowObject() >> conn
