@@ -1,0 +1,33 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+objects:
+- apiVersion: image.openshift.io/v1
+  kind: ImageStream
+  metadata:
+    labels:
+      app: ${APP_NAME}
+    name: ${APP_NAME}
+  spec:
+    lookupPolicy:
+      local: true
+- apiVersion: build.openshift.io/v1
+  kind: BuildConfig
+  metadata:
+    labels:
+      app: ${APP_NAME}
+    name: ${APP_NAME}
+  spec:
+    output:
+      to:
+        kind: ImageStreamTag
+        name: ${APP_NAME}:latest
+    source:
+      type: Binary
+    strategy:
+      dockerStrategy:
+        forcePull: true
+      type: Docker
+parameters:
+- displayName: Application name
+  name: APP_NAME
+  required: true 

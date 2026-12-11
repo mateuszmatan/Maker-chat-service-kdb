@@ -1,0 +1,44 @@
+properties([
+        parameters([
+                string(name: 'deployVersion', defaultValue: '1.0.0-RELEASE', description: 'MakerChat Gui - Docker image version in Nexus')
+        ])
+])
+
+def helper
+
+// Input parameters
+deployApplication="maker-chat-gui"
+deployEnvironment="qc"
+boolean shouldUpdateDeployFile = true
+
+node('jenkins-agent-skopeo'){
+    openshift.withCluster() {
+                stage('Git checkout') {
+                    //Git checkout
+                    checkout scm
+                }
+
+                helper = load('helper.groovy')
+                load('params.groovy')
+
+                echo "deployEnvironment = ${deployEnvironment}"
+                echo "deployVersion = ${params.deployVersion}"
+
+                def projectDeployment
+                def routeHostname
+
+                echo "Setting QC deploy params"
+                projectDeployment = qcProjectDeployment
+                routeHostname = qcRouteHostname
+
+                //copy image to have a current env tag
+                helper.copyImage("$qcDockerRepoPull:$deployVersion","$qcDockerRepoPull:${deployEnvironment}")
+
+                stage('Deploy') {
+                        openshift.withProject(projectDeployment) {
+                            helper.deployImage(deployApplication, qcDockerRepoPull, deployEnvironment, shouldUpdateDeployFile, "APP_NAME=$deployApplication", "APP_VERSION=$deployVersion", "MEMORY_LIMIT=$podMemoryLimit",  "ROUTE_HOST=$routeHostname", "NAMESPACE=$projectDeployment", "SPRING_PROFILES_ACTIVE=$deployEnvironment")
+                            echo "deployVersion = ${params.deployVersion}"
+                        }
+                }
+        }
+}

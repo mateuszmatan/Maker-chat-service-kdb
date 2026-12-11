@@ -1,0 +1,54 @@
+properties([
+        parameters([
+                string(name: 'deployVersion', defaultValue: '1.0.0-RELEASE', description: 'MakerChat GUI - Docker image version in Nexus')
+        ])
+])
+
+def helper
+openshift.withCluster() {
+
+    projectDeployment="sy-endt-makerchatint-p"
+    routeHostname="maker-chat-service-kdb-sy-endt-makerchatint-p.apps.ocp4p.bbh.com"
+    springAppProfile="prod"
+    def gitRevisonLabel = ""
+    deployVersion = params.deployVersion
+
+    node('jenkins-agent-skopeo') {
+
+        stage('Git checkout') {
+            checkout scm
+        }
+
+        helper = load('helper.groovy')
+        load('params.groovy')
+        image="$prodDockerRepoPush:$deployVersion"
+
+        stage('Tag in Nexus') {
+                echo "Deploy version $deployVersion"
+
+                // Copy to PROD Nexus
+                helper.copyImage("$qcDockerRepoPush:$deployVersion","$prodDockerRepoPush:$deployVersion")
+
+
+                 //Read image info
+                 def inspectJson = helper.inspectImage("$prodDockerRepoPush:$deployVersion")
+
+                 //Read war file version to look for matching webdata branch
+                 appVersion = deployVersion
+                 //Deploy the image tagged 'qc' if the label is missing
+                 buildTag = deployVersion
+
+                 echo "Nexus appVersion: ${appVersion}, tag: ${buildTag}"
+
+                gitRevisonLabel = inspectJson['Labels']['com.bbh.image.revison']
+             }
+
+        stage('Deploy') {
+            openshift.withProject(projectDeployment) {
+                echo "buildTag: ${buildTag}, prodDockerRepoPush: ${prodDockerRepoPush}"
+                helper.deployImage(appName, prodDockerRepoPush, buildTag, true, "APP_NAME=$appName","APP_VERSION=$deployVersion", "MEMORY_LIMIT=$podMemoryLimit",  "ROUTE_HOST=$routeHostname", "NAMESPACE=$projectDeployment", "SPRING_PROFILES_ACTIVE=$springAppProfile")
+            }
+        }
+
+    }
+}

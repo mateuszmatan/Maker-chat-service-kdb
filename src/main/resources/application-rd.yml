@@ -1,0 +1,20 @@
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+  endpoint:
+    info:
+      build:
+        enabled: true
+
+splunkConfig:
+  host: qcsplapps.testbbh.com
+
+kdb:
+  host: qclfxkdb01.testbbh.com
+  port: 5077
+  username: ${KDB_USER}
+  password: ${KDB_PASSWORD}

@@ -1,0 +1,15 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: service-kdb
+app:
+  name: makerchat-service-kdb
+
+splunkConfig:
+  port: 2334
+  flavor: datadog
+  pollingFrequency: 20
+  step: 1
+  appName: ${app.name}
+  env: ${profile}

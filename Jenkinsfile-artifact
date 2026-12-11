@@ -1,0 +1,62 @@
+
+pipeline {
+    agent { label 'jenkins-agent-mvn-node-skopeo' }
+
+    parameters {
+        choice(name: 'buildType', choices: ['SNAPSHOT', 'RELEASE'], description: 'Select build type')
+        string(name: 'deployBranch', defaultValue: 'master', description: 'MakerChat Service branch name for build')
+        string(name: 'deployVersion', defaultValue: '1.0.0', description: 'MakerChat Service - JAR file version number in Nexus')
+           
+    }
+
+    environment {
+        NEXUS_SNAPSHOT_URL = 'https://tools.bbh.com/nexus/content/repositories/snapshots/'
+        NEXUS_RELEASE_URL  = 'https://tools.bbh.com/nexus/content/repositories/releases/'
+    }
+
+    stages {
+        stage("Checkout") {
+            steps {
+                git branch: "${params.deployBranch}",
+                    credentialsId: 'sy-endt-cicd-ocsbitbucket',
+                    url: 'http://rdtools.testbbh.com:7990/scm/imak/maker-chat-service-kdb.git'
+                sh 'chmod 755 gradlew'
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                sh './gradlew clean test'
+            }
+        }
+
+        stage('Build JAR') {
+            steps {
+                sh './gradlew assemble -x test'
+            }
+        }
+
+        stage('Publish to Nexus') {
+            steps {
+                script {
+                    def isSnapshot = (params.buildType == 'SNAPSHOT')
+                    def repoUrl     = isSnapshot ? env.NEXUS_SNAPSHOT_URL : env.NEXUS_RELEASE_URL
+                    def versionName = isSnapshot ? "${params.deployVersion}-SNAPSHOT" : "${params.deployVersion}"
+                    echo "Publishing version '${versionName}' to ${repoUrl}"
+                    sh "./gradlew publish -PartifactVersion=${versionName} -PnexusUrl=${repoUrl}"
+                }
+            }
+        }
+    }
+
+   
+post {
+        success {
+            echo "Build and publish completed successfully: ${params.deployVersion}-${params.buildType}"
+        }
+        failure {
+            echo "Build failed!"
+        }
+    }
+
+}

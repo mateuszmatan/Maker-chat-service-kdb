@@ -1,0 +1,44 @@
+properties([
+        parameters([
+                string(name: 'deployVersion', defaultValue: '1.0.0-SNAPSHOT', description: 'MakerChat Service - JAR file version number in Nexus')
+           ])
+])
+
+    def helper
+openshift.withCluster() {
+   
+    node('jenkins-agent-mvn-node-skopeo') {
+
+        stage('Git checkout') {
+            //Git checkout
+            checkout scm            
+        }
+        //Load shared params and helper methods
+        helper = load('helper.groovy')
+        load('params.groovy')
+        def image="$qcDockerRepoPush:latest"
+        def gitRevison = ""
+
+        stage('Get artifact') {
+            script {
+                def appUrl = helper.getAppUrl(deployVersion)
+                echo "Downloading ${appUrl} as ${appName}.jar"
+                sh "curl -fsSL -o '${appName}.jar' '${appUrl}'"
+            }
+        }
+
+        stage('Docker build') {
+            openshift.withProject() {
+                // Run build
+                (internalDockerUrl, buildTag)=helper.buildImage(appName, deployVersion)
+            }
+        }
+
+        stage('Push to Nexus') {             
+            echo "New image: $qcDockerRepoPush:$buildTag"
+            helper.copyImageFromImageStream("$internalDockerUrl","$qcDockerRepoPush:$buildTag")
+            helper.copyImageFromImageStream("$internalDockerUrl","$qcDockerRepoPush:$deployVersion")
+        }
+
+    }
+}
