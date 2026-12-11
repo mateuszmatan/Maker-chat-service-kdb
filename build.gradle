@@ -1,17 +1,15 @@
-import static org.gradle.api.JavaVersion.VERSION_17
-
 plugins {
     id "java"
     id "java-library"
     id "maven-publish"
     id "groovy"
+    id "jacoco"
     id "org.springframework.boot" version "3.5.16"
     id "io.spring.dependency-management" version "1.1.7"
 }
 
 group = "com.bbh.itss.makerchat"
 version = findProperty('artifactVersion') ?: '1.0.0-SNAPSHOT'
-sourceCompatibility = VERSION_17
 
 java {
     toolchain {
@@ -27,21 +25,28 @@ ext['jackson.version'] = '2.21.5'
 ext['logback.version'] = '1.5.38'
 ext['micrometer.version'] = '1.15.12'
 ext['snakeyaml.version'] = '2.5'
+ext['commons-lang3.version'] = '3.18.0'
+
+// -PpublicRepos builds outside the BBH network: Maven Central instead of Nexus, without BBH-internal libraries
+def publicRepos = project.hasProperty('publicRepos')
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot-starter'
-    implementation "org.springframework.boot:spring-boot-starter-web"
-    compileOnly 'org.projectlombok:lombok'
-    annotationProcessor 'org.projectlombok:lombok'
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testCompileOnly 'org.projectlombok:lombok'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    testAnnotationProcessor 'org.projectlombok:lombok'
-    implementation "com.bbh.ta.platform:splunk-monitoring:2.0.2"
-    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
     implementation 'com.kx:javakdb:2.1'
     implementation 'me.paulschwarz:spring-dotenv:3.0.0'
     implementation 'org.apache.commons:commons-pool2:2.12.1'
+    if (!publicRepos) {
+        implementation 'com.bbh.ta.platform:splunk-monitoring:2.0.2'
+    }
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.spockframework:spock-core:2.3-groovy-4.0'
+    testImplementation 'org.spockframework:spock-spring:2.3-groovy-4.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 configurations.all {
@@ -92,13 +97,38 @@ configurations.all {
 
 tasks.named('test') {
     useJUnitPlatform()
+    finalizedBy jacocoTestReport
 }
 
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+jacocoTestCoverageVerification {
+    dependsOn test
+    violationRules {
+        rule {
+            limit {
+                minimum = 0.6
+            }
+        }
+    }
+}
+
+check.dependsOn jacocoTestCoverageVerification
+
 repositories {
-    maven {
-        url = uri("https://tools.bbh.com/nexus/repository/maven-public/")
-        url = uri("https://tools.bbh.com/nexus/content/groups/public")
-        allowInsecureProtocol = false
+    if (publicRepos) {
+        mavenCentral()
+    } else {
+        maven {
+            url = uri("https://tools.bbh.com/nexus/content/groups/public")
+            allowInsecureProtocol = false
+        }
     }
 }
 

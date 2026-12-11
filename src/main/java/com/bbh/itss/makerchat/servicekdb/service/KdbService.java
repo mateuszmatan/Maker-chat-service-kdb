@@ -48,19 +48,18 @@ public class KdbService {
             c.Flip flip = (c.Flip) result;
 
             List<String> columns = flip.x != null ? Arrays.asList(flip.x) : List.of();
+            List<Map<String, String>> rows = mapFlipToListOfMaps(flip);
             return KdbResponse.builder()
-                    .dataTable(mapFlipToListOfMaps(flip))
+                    .dataTable(rows)
+                    .rowCount(rows.size())
                     .columns(columns)
                     .executedKdbSql(kdbSql)
                     .executedSql(sql)
                     .build();
-        } catch (c.KException e) {
-            // KDB executed the call and answered with a q error (bad SQL / unknown column...).
+        } catch (c.KException | UnexpectedResultException e) {
+            // KDB executed the call and answered with a q error (bad SQL / unknown column...) or a non-table result.
             // The connection itself is healthy, so it goes back to the pool instead of being destroyed.
             log.error("kdb query within kdb service failed [sql={}]", sql, e);
-            throw new RuntimeException("Request Error KDB: " + e.getMessage(), e);
-        } catch (UnexpectedResultException e) {
-            log.error("kdb query within kdb service returned unexpected result [sql={}]", sql, e);
             throw new RuntimeException("Request Error KDB: " + e.getMessage(), e);
         } catch (IOException e) {
             // the socket is broken: throw the connection away

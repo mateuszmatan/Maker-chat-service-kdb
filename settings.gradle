@@ -1,6 +1,10 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://tools.bbh.com/nexus/content/groups/public' }
+        if (providers.gradleProperty('publicRepos').isPresent()) {
+            gradlePluginPortal()
+        } else {
+            maven { url = 'https://tools.bbh.com/nexus/content/groups/public' }
+        }
     }
 }
 rootProject.name = 'maker-chat-service-kdb'

@@ -24,9 +24,9 @@ pipeline {
             }
         }
 
-        stage('Unit Tests') {
+        stage('Tests and coverage') {
             steps {
-                sh './gradlew clean test'
+                sh './gradlew clean check'
             }
         }
 
