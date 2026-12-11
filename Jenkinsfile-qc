@@ -7,7 +7,7 @@ properties([
 def helper
 
 // Input parameters
-deployApplication="maker-chat-gui"
+deployApplication="maker-chat-service-kdb"
 deployEnvironment="qc"
 boolean shouldUpdateDeployFile = true
 
