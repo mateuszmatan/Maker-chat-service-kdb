@@ -27,8 +27,7 @@ ext['micrometer.version'] = '1.15.12'
 ext['snakeyaml.version'] = '2.5'
 ext['commons-lang3.version'] = '3.18.0'
 
-// -PpublicRepos builds outside the BBH network: Maven Central instead of Nexus, without BBH-internal libraries
-def publicRepos = project.hasProperty('publicRepos')
+def buildOutsideBbhNetwork = project.hasProperty('publicRepos')
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
@@ -37,7 +36,7 @@ dependencies {
     implementation 'com.kx:javakdb:2.1'
     implementation 'me.paulschwarz:spring-dotenv:3.0.0'
     implementation 'org.apache.commons:commons-pool2:2.12.1'
-    if (!publicRepos) {
+    if (!buildOutsideBbhNetwork) {
         implementation 'com.bbh.ta.platform:splunk-monitoring:2.0.2'
     }
     compileOnly 'org.projectlombok:lombok'
@@ -122,7 +121,7 @@ jacocoTestCoverageVerification {
 check.dependsOn jacocoTestCoverageVerification
 
 repositories {
-    if (publicRepos) {
+    if (buildOutsideBbhNetwork) {
         mavenCentral()
     } else {
         maven {

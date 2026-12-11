@@ -22,7 +22,8 @@ public class KdbConfig {
     private static final int MAX_TOTAL_IDLE_POOL_SIZE = 2;
     private static final int MIN_TOTAL_IDLE_POOL_SIZE = 1;
     private static final Duration MAX_WAIT_FOR_CONNECTION = Duration.ofSeconds(30);
-    private static final Duration MIN_EVICTABLE_CONNECTION = Duration.ofSeconds(30);
+    private static final Duration MIN_IDLE_TIME_BEFORE_EVICTION = Duration.ofSeconds(30);
+    private static final String VALIDATION_QUERY = "1+1";
 
 
     @Bean
@@ -32,10 +33,10 @@ public class KdbConfig {
         poolConfig.setMaxTotal(MAX_TOTAL_POOL_SIZE);
         poolConfig.setMaxIdle(MAX_TOTAL_IDLE_POOL_SIZE);
         poolConfig.setMinIdle(MIN_TOTAL_IDLE_POOL_SIZE);
-        poolConfig.setMaxWait(MAX_WAIT_FOR_CONNECTION); //how long thread will wait for a connection
+        poolConfig.setMaxWait(MAX_WAIT_FOR_CONNECTION);
         poolConfig.setTestOnBorrow(true);
         poolConfig.setJmxEnabled(false);
-        poolConfig.setMinEvictableIdleDuration(MIN_EVICTABLE_CONNECTION); //how long a connection can be idle before eligible for closing/eviction
+        poolConfig.setMinEvictableIdleDuration(MIN_IDLE_TIME_BEFORE_EVICTION);
 
 
         return new GenericObjectPool<>(new BasePooledObjectFactory<c>() {
@@ -54,7 +55,7 @@ public class KdbConfig {
             @Override
             public boolean validateObject(PooledObject<c> p) {
                 try {
-                    p.getObject().k("1+1");
+                    p.getObject().k(VALIDATION_QUERY);
                     return true;
                 } catch (Exception e) {
                     return false;

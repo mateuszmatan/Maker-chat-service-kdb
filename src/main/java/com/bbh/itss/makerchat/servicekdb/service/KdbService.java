@@ -21,20 +21,19 @@ public class KdbService {
 
     private final GenericObjectPool<c> pool;
 
-    // DecimalFormat is NOT thread safe, so every thread gets its own instance (Locale.ROOT => always '.' decimal separator)
-    private static final ThreadLocal<DecimalFormat> DECIMAL_FORMAT =
-            ThreadLocal.withInitial(() -> new DecimalFormat("0.##########", DecimalFormatSymbols.getInstance(Locale.ROOT)));
+    private static final String PLAIN_NUMBER_WITH_UP_TO_TEN_DECIMALS = "0.##########";
+    private static final ThreadLocal<DecimalFormat> DECIMAL_FORMAT_PER_THREAD = ThreadLocal.withInitial(
+            () -> new DecimalFormat(PLAIN_NUMBER_WITH_UP_TO_TEN_DECIMALS, DecimalFormatSymbols.getInstance(Locale.ROOT)));
 
-    /** KDB answered with something that is not a table (e.g. an atom, a dictionary or an error string). */
-    private static class UnexpectedResultException extends RuntimeException {
-        UnexpectedResultException(String message) {
+    private static class NonTableResultException extends RuntimeException {
+        NonTableResultException(String message) {
             super(message);
         }
     }
 
     public KdbResponse query(String sql) {
         c conn = null;
-        boolean invalidate = false;
+        boolean discardConnection = false;
         try {
             String kdbSql = toKdbCall(sql);
             conn = pool.borrowObject();
@@ -42,7 +41,7 @@ public class KdbService {
 
             Object result = conn.k(kdbSql);
             if (!(result instanceof c.Flip)) {
-                throw new UnexpectedResultException("KDB returned an unexpected result type: "
+                throw new NonTableResultException("KDB returned an unexpected result type: "
                         + (result == null ? "null" : result.getClass().getSimpleName()));
             }
             c.Flip flip = (c.Flip) result;
@@ -56,24 +55,21 @@ public class KdbService {
                     .executedKdbSql(kdbSql)
                     .executedSql(sql)
                     .build();
-        } catch (c.KException | UnexpectedResultException e) {
-            // KDB executed the call and answered with a q error (bad SQL / unknown column...) or a non-table result.
-            // The connection itself is healthy, so it goes back to the pool instead of being destroyed.
+        } catch (c.KException | NonTableResultException e) {
             log.error("kdb query within kdb service failed [sql={}]", sql, e);
             throw new RuntimeException("Request Error KDB: " + e.getMessage(), e);
         } catch (IOException e) {
-            // the socket is broken: throw the connection away
             log.error("kdb query within kdb service failed [sql={}]", sql, e);
-            invalidate = true;
+            discardConnection = true;
             throw new RuntimeException("Request Error KDB: " + e.getMessage(), e);
         } catch (Exception e) {
             log.error("kdb query within kdb service failed [sql={}]", sql, e);
-            invalidate = true;
+            discardConnection = true;
             throw new RuntimeException("Connection Pools Error: " + e.getMessage(), e);
         } finally {
             if (conn != null) {
                 try {
-                    if (invalidate) {
+                    if (discardConnection) {
                         pool.invalidateObject(conn);
                     } else {
                         pool.returnObject(conn);
@@ -85,19 +81,10 @@ public class KdbService {
         }
     }
 
-    /**
-     * Builds the q call that is sent to KDB: .s.e["<escaped sql>"].
-     * Public/static so the controller can also report it when the query fails.
-     */
     public static String toKdbCall(String sql) {
         return ".s.e[\"" + escapeForKdbString(sql) + "\"]";
     }
 
-    /**
-     * The SQL is embedded into a q string literal (.s.e["..."]), so backslashes
-     * and double quotes must be escaped and line breaks flattened, otherwise
-     * the q string is malformed before the SQL engine even sees it.
-     */
     static String escapeForKdbString(String sql) {
         if (sql == null) {
             return "";
@@ -141,7 +128,7 @@ public class KdbService {
             if (Double.isNaN(dValue) || Double.isInfinite(dValue)) {
                 return "0";
             }
-            return new BigDecimal(DECIMAL_FORMAT.get().format(dValue)).toPlainString();
+            return new BigDecimal(DECIMAL_FORMAT_PER_THREAD.get().format(dValue)).toPlainString();
         }
         return value.toString().trim();
     }

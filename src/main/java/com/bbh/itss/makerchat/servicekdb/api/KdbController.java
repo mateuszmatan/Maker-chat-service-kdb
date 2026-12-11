@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -30,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 public class KdbController {
 
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
-    private static final String SAFE_REQUEST_ID = "[\\w.-]{1,64}";
+    private static final String LOG_SAFE_REQUEST_ID = "[\\w.-]{1,64}";
 
     private final KdbService kdbService;
 
@@ -46,8 +47,7 @@ public class KdbController {
             @RequestBody String sql,
             @Parameter(description = "Caller's request id (audit event), echoed as traceId")
             @RequestHeader(value = REQUEST_ID_HEADER, required = false) String requestId) {
-        // the id ends up in logs, so anything that is not a plain token is replaced
-        String traceId = requestId != null && requestId.matches(SAFE_REQUEST_ID) ? requestId : UUID.randomUUID().toString();
+        String traceId = logSafeTraceId(requestId);
         long start = System.nanoTime();
         try {
             KdbResponse response = kdbService.query(sql).toBuilder().traceId(traceId).durationMs(elapsedMs(start)).build();
@@ -55,16 +55,22 @@ public class KdbController {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("kdb query failed [traceId={}] sql={}", traceId, sql, e);
-            String reason = (e.getMessage() == null || e.getMessage().isBlank()) ? e.getClass().getSimpleName() : e.getMessage();
-            // Return the SQL, the q call and the real KDB message so callers can display / debug them
             return ResponseEntity.internalServerError().body(KdbResponse.builder()
-                    .error("kdb error [traceId=" + traceId + "]: " + reason)
+                    .error("kdb error [traceId=" + traceId + "]: " + failureReason(e))
                     .executedSql(sql)
                     .executedKdbSql(KdbService.toKdbCall(sql))
                     .traceId(traceId)
                     .durationMs(elapsedMs(start))
                     .build());
         }
+    }
+
+    private static String logSafeTraceId(String requestId) {
+        return requestId != null && requestId.matches(LOG_SAFE_REQUEST_ID) ? requestId : UUID.randomUUID().toString();
+    }
+
+    private static String failureReason(Exception e) {
+        return StringUtils.hasText(e.getMessage()) ? e.getMessage() : e.getClass().getSimpleName();
     }
 
     private static long elapsedMs(long startNanos) {

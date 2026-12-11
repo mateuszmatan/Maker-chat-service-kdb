@@ -4,23 +4,19 @@ import com.kx.c
 
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * In-process KDB stand-in that speaks the real IPC protocol (through the server side of the kx driver),
- * so tests exercise the real connection pool, handshake and (de)serialisation without a KDB instance.
- * The handler gets the q text of every sync call and returns the answer; an IllegalArgumentException
- * is sent back as a q error ('message). The optional second closure decides whether a login is accepted.
- */
 class FakeKdbServer implements Closeable {
 
     final List<String> credentials = new CopyOnWriteArrayList<>()
     final List<String> queries = new CopyOnWriteArrayList<>()
     private final List<c> connections = new CopyOnWriteArrayList<>()
     private final ServerSocket socket = new ServerSocket(0, 50, InetAddress.loopbackAddress)
-    private final Closure handler
+    private static final String POOL_VALIDATION_QUERY = '1+1'
+
+    private final Closure answerQuery
     private final Closure<Boolean> acceptLogin
 
-    FakeKdbServer(Closure handler, Closure<Boolean> acceptLogin = { true }) {
-        this.handler = handler
+    FakeKdbServer(Closure answerQuery, Closure<Boolean> acceptLogin = { true }) {
+        this.answerQuery = answerQuery
         this.acceptLogin = acceptLogin
         Thread.startDaemon('fake-kdb-accept') { acceptLoop() }
     }
@@ -35,8 +31,7 @@ class FakeKdbServer implements Closeable {
                 c conn = new c(socket, { String login -> credentials << login; acceptLogin(login) } as c.IAuthenticate)
                 connections << conn
                 Thread.startDaemon('fake-kdb-conn') { serve(conn) }
-            } catch (IOException ignored) {
-                // server closed, login rejected or a client dropped during the handshake
+            } catch (IOException serverClosedOrHandshakeFailed) {
             }
         }
     }
@@ -47,19 +42,18 @@ class FakeKdbServer implements Closeable {
                 String query = new String((char[]) conn.k())
                 queries << query
                 try {
-                    conn.kr(query == '1+1' ? 2L : handler(query))
-                } catch (IllegalArgumentException e) {
-                    conn.ke(e.message)
+                    conn.kr(query == POOL_VALIDATION_QUERY ? 2L : answerQuery(query))
+                } catch (IllegalArgumentException kdbError) {
+                    conn.ke(kdbError.message)
                 }
             }
-        } catch (Exception ignored) {
-            // client closed the connection
+        } catch (Exception clientDisconnected) {
         }
     }
 
     @Override
     void close() {
         socket.close()
-        connections.each { try { it.close() } catch (IOException ignored) { } }
+        connections.each { try { it.close() } catch (IOException alreadyClosed) { } }
     }
 }

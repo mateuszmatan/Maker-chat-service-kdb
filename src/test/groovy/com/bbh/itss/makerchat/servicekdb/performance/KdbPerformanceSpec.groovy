@@ -17,11 +17,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Guards the service's own work (pooling, IPC protocol, turning rows into text) against gross slowdowns.
- * KDB itself is the in-process fake, so the numbers say nothing about real query times.
- * The limits are far above what a laptop or a CI agent needs: a failure means a regression, not a busy machine.
- */
 class KdbPerformanceSpec extends Specification {
 
     static final int BIG_TABLE_ROWS = 50_000

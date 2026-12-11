@@ -34,13 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-/**
- * Starts the web layer with the real controller, service, connection pool and kx driver against an
- * in-process fake KDB and checks that the service does its job end to end: query, q error, OpenAPI.
- * Only the web slice is loaded, so the spec behaves the same with and without the BBH-internal libraries.
- */
 @WebMvcTest(KdbController)
-@ContextConfiguration(classes = ServiceKdbApplication) // spock-spring 2.3 needs it to see a Spring spec on Spring 6
+@ContextConfiguration(classes = ServiceKdbApplication)
 @Import([KdbService, KdbConfig, KdbConfigProperties])
 @ImportAutoConfiguration([SpringDocConfiguration, SpringDocConfigProperties, SpringDocWebMvcConfiguration])
 class KdbSmokeSpec extends Specification {

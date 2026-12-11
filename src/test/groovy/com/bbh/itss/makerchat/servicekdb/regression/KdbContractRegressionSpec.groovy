@@ -11,11 +11,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
-/**
- * Pins the behaviour other services depend on: how SQL is embedded into the q call,
- * how KDB values are rendered as text and what the JSON of a response looks like.
- * A change that breaks one of these cases changes what users see in the GUI.
- */
 class KdbContractRegressionSpec extends Specification {
 
     KdbService service = new KdbService(null)
